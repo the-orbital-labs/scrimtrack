@@ -147,6 +147,8 @@ export const saveTotalEstimatedHours = defineStorageMutation(
     updateStorageValue('pathProgress', (pathProgress) =>
       normalizePathProgress({
         ...pathProgress,
+        // An explicit one-hour estimate would otherwise look like the untouched default.
+        pathName: pathProgress.pathName.trim() || 'Manual path',
         totalEstimatedHours: normalizeTotalHours(
           totalEstimatedHours,
           pathProgress.totalEstimatedHours,

@@ -7,22 +7,20 @@ export type StreakDisplayState = {
   tone: 'complete' | 'pending' | 'empty'
 }
 
-const pluralizeDay = (days: number): string => (days === 1 ? 'day' : 'days')
-
 export const getStreakDisplayState = (
   streakStatus: StreakStatus | null,
   todayActiveSeconds: number,
 ): StreakDisplayState => {
   const currentStreak = streakStatus?.currentStreak ?? 0
   const longestStreak = streakStatus?.longestStreak ?? 0
-  const currentLabel = `${currentStreak}-${pluralizeDay(currentStreak)} streak`
-  const longestLabel = `${longestStreak}-${pluralizeDay(longestStreak)} best`
+  const currentLabel = `${currentStreak}-day streak`
+  const longestLabel = `${longestStreak}-day best`
 
   if (todayActiveSeconds > 0) {
     return {
       currentLabel,
       longestLabel,
-      message: 'Active today - streak protected',
+      message: 'Streak secured. Any study time counts toward your streak.',
       tone: 'complete',
     }
   }

@@ -30,7 +30,9 @@ import {
 import {
   formatHoursPerDay,
   formatPathHours,
+  getEstimateInputValue,
   getPathProjection,
+  hasConfiguredPath,
 } from './projection'
 import { builtInScrimbaCourses } from './scrimbaCourse'
 import {
@@ -64,11 +66,7 @@ function App() {
     monthlySummary,
     pathProgress,
     setPathProgress,
-    finishDateText,
-    finishDateLabel,
-    averagePaceSeconds,
-    completedHours,
-    remainingHours,
+    projection,
     dailyGoalMinutes,
     setDailyGoalMinutes,
     idleTimeoutSeconds,
@@ -186,7 +184,7 @@ function App() {
 
   const syncPathProgress = (nextPathProgress: PathProgress) => {
     setPathProgress(nextPathProgress)
-    setTotalEstimatedHours(String(nextPathProgress.totalEstimatedHours))
+    setTotalEstimatedHours(getEstimateInputValue(nextPathProgress))
     setProgressPercentage(String(nextPathProgress.progressPercentage))
     setPathError(null)
     refreshProjection()
@@ -217,7 +215,7 @@ function App() {
     if (!isValidTotalEstimatedHours(hours)) {
       setPathError('Total estimate must be greater than 0 hours.')
       setPathSaveStatusText(null)
-      setTotalEstimatedHours(String(pathProgress?.totalEstimatedHours ?? 1))
+      setTotalEstimatedHours(getEstimateInputValue(pathProgress))
       return
     }
 
@@ -272,7 +270,7 @@ function App() {
     setSettings(nextStorage.userSettings)
     setStreakStatus(nextStorage.streakStatus)
     setPathProgress(nextStorage.pathProgress)
-    setTotalEstimatedHours(String(nextStorage.pathProgress.totalEstimatedHours))
+    setTotalEstimatedHours(getEstimateInputValue(nextStorage.pathProgress))
     setProgressPercentage(String(nextStorage.pathProgress.progressPercentage))
     setDailyGoalMinutes(String(secondsToMinutes(nextStorage.userSettings.dailyGoalSeconds)))
     setIdleTimeoutSeconds(nextStorage.userSettings.idleTimeoutSeconds)
@@ -367,15 +365,13 @@ function App() {
   const allTimeActiveDaysText = `${allTimeStats?.activeDays ?? 0} active days`
 
 
-  const pathStatusText = pathProgress?.pathName
-    ? `${pathProgress.pathName} - ${pathProgress.progressPercentage}% complete`
-    : 'No path set'
-  const pathNameDisplay = pathProgress?.pathName || 'No path set'
-  const paceWindowLabel =
-    pathProgress?.averageWindowDays === 'all'
-      ? 'All-time average'
-      : `${pathProgress?.averageWindowDays ?? 7}-day average`
+  const pathConfigured = hasConfiguredPath(pathProgress)
+  const pathNameDisplay = pathProgress?.pathName || 'Manual path'
   const pathCompletionPercentage = pathProgress?.progressPercentage ?? 0
+  const paceDays = projection?.pace.dayCount ?? 0
+  const paceWindowLabel = paceDays === 0
+    ? 'No study time yet'
+    : paceDays === 1 ? 'Today only' : `Last ${paceDays} calendar days`
   const selectableCourses = getSelectableScrimbaCourses(pathProgress)
   const builtInCourseIds = new Set(builtInScrimbaCourses.map((course) => course.id))
   const builtInCourseOptions = selectableCourses.filter((course) =>
@@ -386,14 +382,11 @@ function App() {
   )
   const selectedCourse = getSelectedScrimbaCourse(pathProgress)
   const courseSyncHelpText = !selectedCourse
-    ? 'Choose a path below. Other Scrimba courses appear after you open their course or lesson page.'
+    ? 'Open a course or lesson on Scrimba to add it to this list.'
     : pathProgress?.progressSource === 'scrimba'
       ? 'Progress was detected automatically from Scrimba. It will refresh while the course is open.'
       : 'Open this course on Scrimba to detect visible progress automatically. Manual progress remains available as a fallback.'
-  const averagePaceText = formatHoursPerDay(averagePaceSeconds)
-  const completedHoursText = formatPathHours(completedHours)
-  const remainingHoursText =
-    remainingHours <= 0 ? 'Path complete' : formatPathHours(remainingHours)
+  const averagePaceText = formatHoursPerDay(projection?.pace.averageDailySeconds ?? 0)
   const streakDisplay = getStreakDisplayState(streakStatus, todayActiveSeconds)
   const trackingStatusText =
     settings?.trackingEnabled === false
@@ -634,45 +627,57 @@ function App() {
             <h2 id="pace-title">Learning Pace</h2>
           </div>
           <a className="secondary-button" href="#path-setup">
-            Edit path
+            {pathConfigured ? 'Edit path' : 'Set up path'}
           </a>
         </div>
 
-        <div className="pace-path-card">
-          <span>Current path</span>
-          <strong>{pathNameDisplay}</strong>
-          <div className="pace-progress-row">
-            <span>{pathCompletionPercentage}% complete</span>
-            <span>{completedHoursText} logged</span>
-          </div>
-          <div className="progress-track" aria-hidden="true">
-            <span style={{ width: `${pathCompletionPercentage}%` }} />
-          </div>
-        </div>
+        {pathConfigured && projection ? (
+          <>
+            <div className="pace-path-card">
+              <span>Current path</span>
+              <strong>{pathNameDisplay}</strong>
+              <div className="pace-progress-row">
+                <span>{pathCompletionPercentage}% complete</span>
+                <span>Estimated time completed: {formatPathHours(projection.completedHours)}</span>
+              </div>
+              <div className="progress-track" aria-hidden="true">
+                <span style={{ width: `${pathCompletionPercentage}%` }} />
+              </div>
+            </div>
 
-        <div className="pace-stat-grid" aria-label="Path pace summary">
-          <span>
-            Average pace
+            <div className="pace-stat-grid" aria-label="Path pace summary">
+              <span>
+                Average pace
+                <strong>{averagePaceText}</strong>
+                <small>{paceWindowLabel} · All Scrimba courses</small>
+              </span>
+              <span>
+                Remaining
+                <strong>{formatPathHours(projection.remainingHours)}</strong>
+                <small>Based on course progress</small>
+              </span>
+              <span>
+                Estimated finish
+                <strong>{projection.daysRemaining === 0
+                  ? 'Path complete'
+                  : projection.finishDateLabel ?? 'Not estimated yet'}</strong>
+                {projection.daysRemaining !== 0 ? <small>{projection.projectionShortMessage}</small> : null}
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="pace-path-card">
+            <span>Average pace across Scrimba · {paceWindowLabel}</span>
             <strong>{averagePaceText}</strong>
-            <small>{paceWindowLabel}</small>
-          </span>
-          <span>
-            Remaining
-            <strong>{remainingHoursText}</strong>
-            <small>estimated path time</small>
-          </span>
-          <span>
-            Finish date
-            <strong>{finishDateLabel}</strong>
-            <small>{finishDateText}</small>
-          </span>
-        </div>
+            <span>Choose a course or enter its total hours below to estimate your finish date.</span>
+          </div>
+        )}
       </section>
 
       <section className="panel path-setup-panel" id="path-setup" aria-label="Path setup">
         <div className="panel-heading-row">
           <h2>Path Setup</h2>
-          <span>{pathStatusText}</span>
+          {pathConfigured ? <span>{pathNameDisplay} - {pathCompletionPercentage}% complete</span> : null}
         </div>
 
         <div className="path-setup-grid">
@@ -719,6 +724,7 @@ function App() {
             <div className="input-row dashboard-input-row path-setting-row">
               <input
                 id="dashboard-total-estimate"
+                placeholder="Hours"
                 min="0.1"
                 step="0.5"
                 type="number"
@@ -744,6 +750,7 @@ function App() {
             <div className="input-row dashboard-input-row path-setting-row">
               <input
                 id="dashboard-path-progress"
+                disabled={!pathConfigured}
                 max="100"
                 min="0"
                 step="1"
@@ -757,7 +764,7 @@ function App() {
                 }}
               />
               <span>%</span>
-              <button type="button" className="secondary-button" onClick={saveProgressPercentageValue}>
+              <button type="button" className="secondary-button" disabled={!pathConfigured} onClick={saveProgressPercentageValue}>
                 Save
               </button>
             </div>
@@ -780,24 +787,6 @@ function App() {
           </div>
         </div>
 
-        <div className="path-setup-stats">
-          <span>
-            Remaining
-            <strong>{remainingHoursText}</strong>
-          </span>
-          <span>
-            Completed
-            <strong>{completedHoursText}</strong>
-          </span>
-          <span>
-            Average pace
-            <strong>{averagePaceText}</strong>
-          </span>
-          <span className="path-projection-message">
-            Projection
-            <strong>{finishDateText}</strong>
-          </span>
-        </div>
         {pathError ? <span className="error-text">{pathError}</span> : null}
         {pathSaveStatusText ? (
           <span className="save-status" role="status" aria-live="polite">

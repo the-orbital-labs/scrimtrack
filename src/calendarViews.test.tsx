@@ -34,13 +34,13 @@ describe.each([['dashboard', App], ['popup', Popup]] as const)('%s calendar refr
       ...createDailyActivity('2026-03-31'), activeSeconds: 600,
     }
     render(<Component />)
-    expect((await screen.findAllByText('Active today - streak protected')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Streak secured. Any study time counts toward your streak.')).length).toBeGreaterThan(0)
     await act(async () => {
       const settings = { ...store.data.userSettings, timezone: 'Asia/Tokyo' }
       store.data.userSettings = settings
       store.emitStorageChange({ userSettings: { newValue: settings } })
     })
-    expect(screen.queryByText('Active today - streak protected')).not.toBeInTheDocument()
+    expect(screen.queryByText('Streak secured. Any study time counts toward your streak.')).not.toBeInTheDocument()
     expect((await screen.findAllByText('Practice today to keep your streak')).length).toBeGreaterThan(0)
   })
 })

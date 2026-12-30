@@ -37,6 +37,32 @@ describe('dashboard', () => {
     expect(within(stats).getByText('Today')).toBeInTheDocument()
     expect(within(stats).getByText('20m 00s')).toBeInTheDocument()
     expect(within(stats).getByText('3 days')).toBeInTheDocument()
+    const pace = within(screen.getByRole('region', { name: 'Learning Pace' }))
+    expect(pace.getByText('Estimated time completed: 20h')).toBeInTheDocument()
+    expect(pace.getByText(/Last 3 calendar days .* All Scrimba courses/)).toBeInTheDocument()
+  })
+
+  it('keeps a deliberately saved one-hour path distinct from first-run defaults', async () => {
+    const user = userEvent.setup()
+    chromeMock.data.pathProgress = {
+      ...chromeMock.data.pathProgress,
+      courseUrl: null,
+      pathName: '',
+      selectedCourseId: null,
+      totalEstimatedHours: 1,
+      progressPercentage: 0,
+    }
+    render(<App />)
+    await screen.findByText('20m 00s / 30m 00s')
+    const pace = within(screen.getByRole('region', { name: 'Learning Pace' }))
+    expect(pace.getByText(/Choose a course or enter/)).toBeInTheDocument()
+    expect(pace.queryByText('1h')).not.toBeInTheDocument()
+    const estimate = screen.getByRole('spinbutton', { name: 'Total estimate' })
+    expect(estimate).toHaveValue(null)
+    await user.type(estimate, '1{Enter}')
+    expect(await pace.findByText('Manual path')).toBeInTheDocument()
+    expect(await pace.findByText('Finish in 2 days')).toBeInTheDocument()
+    expect(chromeMock.data.pathProgress.pathName).toBe('Manual path')
   })
 
   it('changes the selected heatmap summary period', async () => {

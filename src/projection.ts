@@ -2,7 +2,7 @@ import { addCalendarDays, calendarDayCount, getDateKey } from './calendar'
 import { getUserSettings } from './settings'
 import { getPathProgress } from './pathProgress'
 import { getStorageValue } from './storage'
-import type { AverageWindowDays } from './storage'
+import type { AverageWindowDays, PathProgress } from './storage'
 
 export type PathProjection = {
   averageDailySeconds: number
@@ -30,6 +30,18 @@ export type PathHourEstimate = {
   completedHours: number
   remainingHours: number
 }
+
+// Mirrors the untouched storage defaults. Any other value means the user (or an
+// older manual setup without a name) has described a path worth projecting.
+export const hasConfiguredPath = (path: PathProgress | null): boolean =>
+  path !== null &&
+  (path.pathName.trim() !== '' ||
+    path.selectedCourseId !== null ||
+    path.totalEstimatedHours !== 1 ||
+    path.progressPercentage !== 0)
+
+export const getEstimateInputValue = (path: PathProgress | null): string =>
+  path && hasConfiguredPath(path) ? String(path.totalEstimatedHours) : ''
 
 const finishDateFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'long',
@@ -145,32 +157,25 @@ export const getAveragePace = async (
   const dailyActivities = await getStorageValue('dailyActivities')
   const { timezone } = await getUserSettings()
   const todayKey = getDateKey(today, timezone)
-  const activityDates = Object.keys(dailyActivities)
-    .filter((date) => date <= todayKey)
-    .sort()
-  const windowStartKey =
+  const studyDays = Object.values(dailyActivities).filter(
+    ({ activeSeconds, date }) => activeSeconds > 0 && date <= todayKey,
+  )
+  const firstStudyKey = studyDays.map(({ date }) => date).sort()[0] ?? null
+  const fixedStartKey =
     pathProgress.averageWindowDays === 'all'
-      ? activityDates[0] ?? null
+      ? null
       : addCalendarDays(todayKey, -(pathProgress.averageWindowDays - 1))
-  const totalActiveSeconds = Object.values(dailyActivities)
-    .filter((activity) => {
-      if (activity.date > todayKey) {
-        return false
-      }
-
-      if (!windowStartKey) {
-        return false
-      }
-
-      return activity.date >= windowStartKey
-    })
-    .reduce((sum, activity) => sum + activity.activeSeconds, 0)
-  const dayCount =
-    pathProgress.averageWindowDays === 'all'
-      ? windowStartKey
-        ? calendarDayCount(windowStartKey, todayKey)
-        : 0
-      : pathProgress.averageWindowDays
+  // Days before the first study day are not missed days, so never average them in.
+  const windowStartKey =
+    firstStudyKey && fixedStartKey && fixedStartKey > firstStudyKey
+      ? fixedStartKey
+      : firstStudyKey
+  const totalActiveSeconds = studyDays
+    .filter(({ date }) => windowStartKey !== null && date >= windowStartKey)
+    .reduce((sum, { activeSeconds }) => sum + activeSeconds, 0)
+  const dayCount = windowStartKey
+    ? calendarDayCount(windowStartKey, todayKey)
+    : 0
 
   return {
     averageDailySeconds:
@@ -219,6 +224,21 @@ export const getPathProjection = async (
   }
 
   const averageDailySeconds = pace.averageDailySeconds
+
+  if (!hasConfiguredPath(pathProgress)) {
+    return {
+      averageDailySeconds,
+      completedHours,
+      daysRemaining: null,
+      finishDate: null,
+      finishDateLabel: null,
+      pace,
+      projectionFullMessage: 'Set up your path to generate a finish estimate.',
+      projectionMessage: 'Set up your path to estimate',
+      projectionShortMessage: 'Set up your path to estimate',
+      remainingHours,
+    }
+  }
 
   if (averageDailySeconds <= 0) {
     const projectionMessages = getProjectionMessages(calendarToday, null, null, null)

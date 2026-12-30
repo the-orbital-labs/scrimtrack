@@ -1480,35 +1480,6 @@
   outline-offset: 1px;
 }
 
-.path-setup-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.path-setup-stats span {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.path-setup-stats strong {
-  color: var(--text-h);
-  font-size: 20px;
-  line-height: 1;
-}
-
-.path-setup-stats .path-projection-message strong {
-  font-size: 14px;
-  line-height: 1.35;
-}
-
 .dashboard-input-row {
   max-width: 180px;
 }
@@ -1616,10 +1587,6 @@
   .path-setting-row,
   .input-row.path-setting-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .path-setup-stats {
-    grid-template-columns: 1fr;
   }
 
   .dashboard-header {
