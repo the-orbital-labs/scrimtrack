@@ -29,8 +29,10 @@ import {
 import {
   formatHoursPerDay,
   formatPathHours,
+  getEstimateInputValue,
   getFinishEstimateText,
   getPathProjection,
+  hasConfiguredPath,
 } from '../projection'
 import type { PathProjection } from '../projection'
 import { builtInScrimbaCourses } from '../scrimbaCourse'
@@ -98,7 +100,7 @@ function Popup() {
   const [timezone, setTimezone] = useState(
     Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   )
-  const [totalEstimatedHours, setTotalEstimatedHours] = useState('1')
+  const [totalEstimatedHours, setTotalEstimatedHours] = useState('')
   const [progressPercentage, setProgressPercentage] = useState('0')
   const [dailyGoalError, setDailyGoalError] = useState<string | null>(null)
   const [dailyGoalStatusText, setDailyGoalStatusText] = useState<string | null>(null)
@@ -112,7 +114,7 @@ function Popup() {
 
   const syncProjection = useCallback((projection: PathProjection) => {
     setFinishDateText(getFinishEstimateText(projection))
-    setAveragePaceSeconds(projection.averageDailySeconds)
+    setAveragePaceSeconds(projection.pace.averageDailySeconds)
     setCompletedHours(projection.completedHours)
     setRemainingHours(projection.remainingHours)
   }, [])
@@ -172,7 +174,7 @@ function Popup() {
       if (pathProgressChange && 'newValue' in pathProgressChange) {
         void getPathProgress().then((nextPathProgress) => {
           setPathProgress(nextPathProgress)
-          setTotalEstimatedHours(String(nextPathProgress.totalEstimatedHours))
+          setTotalEstimatedHours(getEstimateInputValue(nextPathProgress))
           setProgressPercentage(String(nextPathProgress.progressPercentage))
           void getPathProjection().then(syncProjection).catch(() => {
             setStorageError('Could not load local data. Displayed values may be out of date. Reload and try again.')
@@ -247,7 +249,7 @@ function Popup() {
         )
         setIdleTimeoutSeconds(loadedSettings.idleTimeoutSeconds)
         setTimezone(loadedSettings.timezone)
-        setTotalEstimatedHours(String(loadedPathProgress.totalEstimatedHours))
+        setTotalEstimatedHours(getEstimateInputValue(loadedPathProgress))
         setProgressPercentage(String(loadedPathProgress.progressPercentage))
       },
     ).catch(() => {
@@ -269,7 +271,7 @@ function Popup() {
 
   const syncPathProgress = (nextPathProgress: PathProgress) => {
     setPathProgress(nextPathProgress)
-    setTotalEstimatedHours(String(nextPathProgress.totalEstimatedHours))
+    setTotalEstimatedHours(getEstimateInputValue(nextPathProgress))
     setProgressPercentage(String(nextPathProgress.progressPercentage))
     setPathError(null)
     refreshProjection()
@@ -359,7 +361,7 @@ function Popup() {
     if (!isValidTotalEstimatedHours(hours)) {
       setPathError('Total estimate must be greater than 0 hours.')
       setPathSaveStatusText(null)
-      setTotalEstimatedHours(String(pathProgress?.totalEstimatedHours ?? 1))
+      setTotalEstimatedHours(getEstimateInputValue(pathProgress))
       return
     }
 
@@ -437,7 +439,7 @@ function Popup() {
     setSettings(nextStorage.userSettings)
     setStreakStatus(nextStorage.streakStatus)
     setPathProgress(nextStorage.pathProgress)
-    setTotalEstimatedHours(String(nextStorage.pathProgress.totalEstimatedHours))
+    setTotalEstimatedHours(getEstimateInputValue(nextStorage.pathProgress))
     setProgressPercentage(String(nextStorage.pathProgress.progressPercentage))
     setDailyGoalMinutes(String(secondsToMinutes(nextStorage.userSettings.dailyGoalSeconds)))
     setIdleTimeoutSeconds(nextStorage.userSettings.idleTimeoutSeconds)
@@ -534,8 +536,6 @@ function Popup() {
   )} avg/day`
   const averagePaceText = formatHoursPerDay(averagePaceSeconds)
   const completedHoursText = formatPathHours(completedHours)
-  const remainingHoursText =
-    remainingHours <= 0 ? 'Path complete' : formatPathHours(remainingHours)
   const selectableCourses = getSelectableScrimbaCourses(pathProgress)
   const builtInCourseIds = new Set(builtInScrimbaCourses.map((course) => course.id))
   const builtInCourseOptions = selectableCourses.filter((course) =>
@@ -544,6 +544,7 @@ function Popup() {
   const discoveredCourseOptions = selectableCourses.filter(
     (course) => !builtInCourseIds.has(course.id),
   )
+  const isPathConfigured = hasConfiguredPath(pathProgress)
   const selectedCourse = getSelectedScrimbaCourse(pathProgress)
   const courseSyncHelpText = !selectedCourse
     ? 'Choose a path. Other courses appear after you open them on Scrimba.'
@@ -701,8 +702,17 @@ function Popup() {
 
       <section className="popup-projection" aria-label="Pace projection">
         <span>Pace projection</span>
-        <strong>{finishDateText}</strong>
-        <small>{averagePaceText} - {remainingHoursText} remaining</small>
+        {isPathConfigured ? (
+          <>
+            <strong>{finishDateText}</strong>
+            <small>
+              {remainingHours > 0 ? `${formatPathHours(remainingHours)} remaining · ` : ''}
+              {averagePaceText} across all Scrimba activity
+            </small>
+          </>
+        ) : (
+          <p className="settings-help-text">Choose a course in Settings or enter its total hours to estimate your finish date.</p>
+        )}
       </section>
 
       <button type="button" className="primary-button" onClick={openDashboard}>
@@ -875,6 +885,7 @@ function Popup() {
             <div className="input-row path-setting-row">
               <input
                 id="popup-total-estimate"
+                placeholder="Hours"
                 min="0.1"
                 step="0.5"
                 type="number"
@@ -900,6 +911,7 @@ function Popup() {
             <div className="input-row path-setting-row">
               <input
                 id="popup-path-progress"
+                disabled={!isPathConfigured}
                 max="100"
                 min="0"
                 step="1"
@@ -913,7 +925,7 @@ function Popup() {
                 }}
               />
               <span>%</span>
-              <button type="button" className="secondary-button" onClick={saveProgressPercentageValue}>
+              <button type="button" className="secondary-button" disabled={!isPathConfigured} onClick={saveProgressPercentageValue}>
                 Save
               </button>
             </div>
@@ -935,9 +947,9 @@ function Popup() {
             </select>
           </div>
 
-          <p className="projection-line">
-            Completed {completedHoursText}
-          </p>
+          {isPathConfigured ? (
+            <p className="projection-line">Estimated time completed: {completedHoursText}</p>
+          ) : null}
           {pathError ? <span className="error-text">{pathError}</span> : null}
           {pathSaveStatusText ? (
             <span className="save-status" role="status" aria-live="polite">

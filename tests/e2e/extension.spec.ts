@@ -101,6 +101,41 @@ test.afterEach(async ({ extensionContext }) => {
   await Promise.all(extensionContext.pages().map((page) => page.close()))
 })
 
+test('shows a path estimate only after choosing a course and remembers the selection', async ({
+  extensionContext,
+  extensionId,
+  extensionServiceWorker,
+}) => {
+  // Existing study time would produce a finish date even for the placeholder hour.
+  const storage = createTestStorage()
+  delete storage.pathProgress
+  await seedExtensionStorage(extensionServiceWorker, storage)
+
+  const dashboard = await openExtensionPage(extensionContext, extensionId, 'dashboard.html')
+  const courseSelector = dashboard.getByRole('combobox', { name: /Scrimba.*course/i })
+  const pace = dashboard.getByRole('region', { name: 'Learning Pace' })
+  const pathSetup = dashboard.getByRole('region', { name: 'Path setup' })
+  const pathSections = pace.or(pathSetup)
+  const finishDate = /\b[A-Z][a-z]+ \d{1,2}, \d{4}\b/
+
+  await expect(dashboard.getByText('20m 00s / 30m 00s')).toBeVisible()
+  await expect(courseSelector).toBeVisible()
+  await expect(courseSelector).toHaveValue('')
+  await expect(pathSections.getByText('1h', { exact: true })).toHaveCount(0)
+  await expect(pathSections.getByText(finishDate)).toHaveCount(0)
+
+  await courseSelector.selectOption({ label: 'Frontend Developer Path' })
+  await expect(courseSelector).toHaveValue('c0j')
+  await expect(pace.getByText('82h', { exact: true })).toBeVisible()
+  await expect(pace.getByText(finishDate).first()).toBeVisible()
+  await dashboard.close()
+
+  const reopened = await openExtensionPage(extensionContext, extensionId, 'dashboard.html')
+  await expect(reopened.getByRole('combobox', { name: /Scrimba.*course/i })).toHaveValue('c0j')
+  const reopenedPace = reopened.getByRole('region', { name: 'Learning Pace' })
+  await expect(reopenedPace.getByText('82h', { exact: true })).toBeVisible()
+})
+
 test('persists popup settings and shows them on the dashboard', async ({
   extensionContext,
   extensionId,

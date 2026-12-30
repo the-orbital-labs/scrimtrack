@@ -119,6 +119,7 @@ describe('saved timezone calendar behavior', () => {
     ['2026-11-01T07:30:00Z', '2026-10-26', '2026-11-02'],
   ])('counts pace windows and finish dates in calendar days from %s', async (now, start, finish) => {
     vi.setSystemTime(new Date(now))
+    store.data.pathProgress.pathName = 'Test path'
     store.data.pathProgress.totalEstimatedHours = 1
     store.data.dailyActivities = { [start]: active(start, 7 * 3600) }
     expect(await getAveragePace()).toMatchObject({ windowStartDate: start, dayCount: 7, totalActiveSeconds: 7 * 3600 })

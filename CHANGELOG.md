@@ -9,8 +9,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Show the actual number of calendar days used for learning pace and clarify
+  that it includes activity across Scrimba courses.
+- Distinguish estimated course hours from tracked time and explain that any
+  tracked study time counts toward a streak.
 - Moved documentation screenshots out of the extension package into
   `docs/screenshots`, reducing the built package by approximately 3.6 MiB.
+
+### Fixed
+
+- Exclude days before the first study session from pace averages, while still
+  counting missed days after learning begins.
+- Keep the default one-hour value out of the dashboard and popup until a
+  learner chooses a course or saves a manual estimate.
 
 ## [0.4.0] - 2026-10-22
 

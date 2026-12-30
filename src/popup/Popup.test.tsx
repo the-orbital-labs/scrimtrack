@@ -37,6 +37,35 @@ describe('popup', () => {
     expect(screen.getByLabelText('Pace projection')).toHaveTextContent('remaining')
   })
 
+  it('shows pace based on all Scrimba activity when a path is configured', async () => {
+    render(<Popup />)
+    await screen.findByRole('heading', { name: 'Learning status' })
+
+    expect(screen.getByLabelText('Pace projection')).toHaveTextContent('all Scrimba activity')
+  })
+
+  it('shows setup instructions and blank hours before choosing a path', async () => {
+    chromeMock = installChromeMock()
+    render(<Popup />)
+    await screen.findByRole('heading', { name: 'Learning status' })
+
+    const projection = screen.getByLabelText('Pace projection')
+    expect(projection).toHaveTextContent('Choose a course in Settings')
+    expect(projection).not.toHaveTextContent('remaining')
+    expect(screen.getByLabelText('Total estimate')).toHaveValue(null)
+    expect(screen.queryByText(/Estimated time completed/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the measured pace visible after completing a path', async () => {
+    chromeMock.data.pathProgress.progressPercentage = 100
+    render(<Popup />)
+
+    await screen.findByText('Path complete')
+    const projection = screen.getByLabelText('Pace projection')
+    expect(projection).toHaveTextContent('0.6h/day')
+    expect(projection).not.toHaveTextContent('remaining')
+  })
+
   it('opens the dashboard through the Chrome extension API', async () => {
     const user = userEvent.setup()
 

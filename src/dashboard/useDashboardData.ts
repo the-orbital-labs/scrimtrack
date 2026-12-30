@@ -4,7 +4,7 @@ import { secondsToMinutes } from '../goalProgress'
 import { getDashboardHeatmapGrid } from '../heatmap'
 import type { HeatmapGrid } from '../heatmap'
 import { getPathProgress } from '../pathProgress'
-import { getFinishEstimateText, getPathProjection } from '../projection'
+import { getEstimateInputValue, getPathProjection } from '../projection'
 import type { PathProjection } from '../projection'
 import { getUserSettings } from '../settings'
 import { getStorageValue } from '../storage'
@@ -29,24 +29,12 @@ export function useDashboardData() {
   const [weeklySummary, setWeeklySummary] = useState<WeeklySummary | null>(null)
   const [monthlySummary, setMonthlySummary] = useState<MonthlySummary | null>(null)
   const [pathProgress, setPathProgress] = useState<PathProgress | null>(null)
-  const [finishDateText, setFinishDateText] = useState('Study on Scrimba to estimate')
-  const [finishDateLabel, setFinishDateLabel] = useState('Not estimated yet')
-  const [averagePaceSeconds, setAveragePaceSeconds] = useState(0)
-  const [completedHours, setCompletedHours] = useState(0)
-  const [remainingHours, setRemainingHours] = useState(0)
+  const [projection, syncProjection] = useState<PathProjection | null>(null)
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState('30')
   const [idleTimeoutSeconds, setIdleTimeoutSeconds] = useState(2 * 60)
-  const [totalEstimatedHours, setTotalEstimatedHours] = useState('1')
+  const [totalEstimatedHours, setTotalEstimatedHours] = useState('')
   const [progressPercentage, setProgressPercentage] = useState('0')
   const [storageError, setStorageError] = useState<string | null>(null)
-
-  const syncProjection = useCallback((projection: PathProjection) => {
-    setFinishDateText(getFinishEstimateText(projection, 'full'))
-    setFinishDateLabel(projection.finishDateLabel ?? 'Not estimated yet')
-    setAveragePaceSeconds(projection.averageDailySeconds)
-    setCompletedHours(projection.completedHours)
-    setRemainingHours(projection.remainingHours)
-  }, [])
 
   const refreshTodayActivity = useCallback(() => {
     void Promise.all([
@@ -116,7 +104,7 @@ export function useDashboardData() {
       if (pathProgressChange && 'newValue' in pathProgressChange) {
         void getPathProgress().then((nextPathProgress) => {
           setPathProgress(nextPathProgress)
-          setTotalEstimatedHours(String(nextPathProgress.totalEstimatedHours))
+          setTotalEstimatedHours(getEstimateInputValue(nextPathProgress))
           setProgressPercentage(String(nextPathProgress.progressPercentage))
           void getPathProjection().then(syncProjection).catch(() => {
             setStorageError('Could not load local data. Displayed values may be out of date. Reload and try again.')
@@ -200,7 +188,7 @@ export function useDashboardData() {
         setPathProgress(loadedPathProgress)
         setCurrentScrimbaPage(loadedCurrentScrimbaPage)
         syncProjection(projection)
-        setTotalEstimatedHours(String(loadedPathProgress.totalEstimatedHours))
+        setTotalEstimatedHours(getEstimateInputValue(loadedPathProgress))
         setProgressPercentage(String(loadedPathProgress.progressPercentage))
         setDailyGoalMinutes(
           String(secondsToMinutes(loadedSettings.dailyGoalSeconds)),
@@ -239,11 +227,7 @@ export function useDashboardData() {
     monthlySummary,
     pathProgress,
     setPathProgress,
-    finishDateText,
-    finishDateLabel,
-    averagePaceSeconds,
-    completedHours,
-    remainingHours,
+    projection,
     dailyGoalMinutes,
     setDailyGoalMinutes,
     idleTimeoutSeconds,
